@@ -301,6 +301,8 @@ export class MapEngine {
 
   /** Walls run from the lowest ground point under the footprint; the roof sits `h` above the highest. */
   private buildingGeometry(b: BuildingData, bi: number): THREE.BufferGeometry | null {
+    const named = NAMED_BUILDINGS[b.id];
+    if (named?.height) b.h = named.height;
     const pts = pairs(b.p);
     const [lo, hi] = this.terrain.range(b.p);
     const base = lo - 0.4, top = hi + b.h;
@@ -319,7 +321,7 @@ export class MapEngine {
       const g = new THREE.ExtrudeGeometry(shape, { depth: top - base, bevelEnabled: false });
       g.rotateX(-Math.PI / 2).translate(0, base, 0);
       const n = g.attributes.normal, col = new Float32Array(n.count * 3);
-      const wc = new THREE.Color(wallHex), rc = new THREE.Color(b.castle ? 0x8b8478 : 0x8c8a86);
+      const wc = new THREE.Color(wallHex), rc = new THREE.Color(named?.roof ?? (b.castle ? 0x8b8478 : 0x8c8a86));
       for (let i = 0; i < n.count; i++) {
         const c = n.getY(i) > 0.5 ? rc : wc;
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;

@@ -84,6 +84,69 @@ def point_in_poly(x, y, poly):
         j = i
     return inside
 
+# Roads that are newer than OpenStreetMap. Points are (lat, lon) or {"node": <OSM node id>}.
+# End points snap onto the nearest drivable road (a junction node is inserted if needed),
+# so cars can drive on them.
+CUSTOM_ROADS = [
+    {   # new link from Obilaznica (by the Bužimica) to the road behind Sportska dvorana
+        "highway": "unclassified",
+        "name": None,
+        "points": [(45.071043, 16.018541), {"node": 7173328776}],
+    },
+]
+DRIVABLE = {"primary", "primary_link", "secondary", "tertiary", "unclassified", "residential", "living_street", "service"}
+
+
+def add_custom_roads(nodes, ways):
+    next_id = -1
+    def new_node(lat, lon):
+        nonlocal next_id
+        nodes[next_id] = (lat, lon); next_id -= 1
+        return next_id + 1
+
+    def snap(lat, lon):
+        """existing node within 4 m, else a new node inserted into the closest road segment (<= 30 m)"""
+        px, py = proj(lat, lon)
+        best = None
+        for w in ways:
+            if w.get("tags", {}).get("highway") not in DRIVABLE:
+                continue
+            ns = [n for n in w["nodes"] if n in nodes]
+            for i in range(len(ns) - 1):
+                (ax, ay), (bx, by) = proj(*nodes[ns[i]]), proj(*nodes[ns[i + 1]])
+                dx, dy = bx - ax, by - ay
+                L = dx * dx + dy * dy or 1
+                t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L))
+                d = math.hypot(px - ax - t * dx, py - ay - t * dy)
+                if best is None or d < best[0]:
+                    best = (d, w, ns[i], ns[i + 1], t)
+        if best is None or best[0] > 30:
+            return new_node(lat, lon)
+        d, w, na, nb, t = best
+        for n, tt in ((na, 0.0), (nb, 1.0)):
+            if math.hypot(*(a - b for a, b in zip(proj(*nodes[n]), proj(lat, lon)))) < 4:
+                return n
+        (la, oa), (lb, ob) = nodes[na], nodes[nb]
+        nid = new_node(la + (lb - la) * t, oa + (ob - oa) * t)
+        idx = w["nodes"].index(nb)
+        w["nodes"].insert(idx, nid)
+        return nid
+
+    for k, r in enumerate(CUSTOM_ROADS):
+        ids = []
+        for i, p in enumerate(r["points"]):
+            if isinstance(p, dict):
+                ids.append(p["node"])
+            elif i in (0, len(r["points"]) - 1):
+                ids.append(snap(*p))
+            else:
+                ids.append(new_node(*p))
+        tags = {"highway": r["highway"]}
+        if r.get("name"):
+            tags["name"] = r["name"]
+        ways.append({"type": "way", "id": -(k + 1), "nodes": ids, "tags": tags})
+
+
 def main():
     raw = json.load(open(RAW, encoding="utf-8"))
     nodes = {}
@@ -96,6 +159,8 @@ def main():
                 named_nodes.append(e)
         elif e["type"] == "way":
             ways.append(e)
+
+    add_custom_roads(nodes, ways)
 
     def coords(w):
         return [proj(*nodes[n]) for n in w["nodes"] if n in nodes]

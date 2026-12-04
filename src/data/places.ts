@@ -9,6 +9,10 @@ export interface NamedBuilding {
   description?: string;
   /** e.g. "bs:Article title" */
   wiki?: string | null;
+  /** wall height in metres (overrides the estimate) */
+  height?: number;
+  /** flat-roof colour, e.g. 0xe4e2dc */
+  roof?: number;
 }
 
 export const NAMED_BUILDINGS: Record<number, NamedBuilding> = {
@@ -16,6 +20,13 @@ export const NAMED_BUILDINGS: Record<number, NamedBuilding> = {
     name: 'Salon namještaja Amir',
     kind: 'Poslovni objekat · namještaj',
     description: 'Salon namještaja Amir u Bužimu.',
+  },
+  375421472: {
+    name: 'Sportska dvorana Bužim',
+    kind: 'Sportska dvorana',
+    description: 'Gradska sportska dvorana pored Mješovite srednje škole Bužim.',
+    height: 11,
+    roof: 0xe6e4df,
   },
 };
 
