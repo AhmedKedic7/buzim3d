@@ -89,7 +89,7 @@ export default function BuzimMap() {
 
       <div className="hint card">Lijevi klik + povuci: pomjeri · desni klik: rotiraj · točkić: zum</div>
       <div className="attrib">
-        Podaci © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · Wikipedia
+        Autor: Ahmed Kedic · Podaci © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · Wikipedia
       </div>
     </main>
   );
