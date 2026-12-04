@@ -53,13 +53,13 @@ export const ATTRACTIONS: Attraction[] = [
     id: 'igraliste-srednja-skola',
     name: 'Igralište Srednje škole',
     kind: 'Školsko igralište · golovi i koševi',
-    // not in OpenStreetMap: placed in the free part of the school grounds (approximate)
-    lat: 45.072318,
-    lon: 16.018633,
-    angle: 22.3,
-    size: [40, 22],
+    // not in OpenStreetMap: asphalt court across the road from the school, below Caffe Bar Alli
+    lat: 45.071835,
+    lon: 16.019678,
+    angle: 112,   // along the road
+    size: [24, 18],
     hoops: true,
-    description: 'Betonsko igralište sa golovima i košarkaškim koševima kod Mješovite srednje škole Bužim.',
+    description: 'Betonsko igralište sa golovima i košarkaškim koševima kod Mješovite srednje škole Bužim, ispod Caffe Bara Alli.',
     wiki: null,
     model: 'court',
   },
