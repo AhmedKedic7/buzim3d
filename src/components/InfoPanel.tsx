@@ -56,7 +56,7 @@ export default function InfoPanel({ landmark: l, onClose }: { landmark: Landmark
       {close}
       <div className="body">
         <h3>{l.name}</h3>
-        <div className="kind">{l.kind}{l.addr ? ` · ${l.addr}` : ''}</div>
+        {(l.kind || l.addr) && <div className="kind">{[l.kind, l.addr].filter(Boolean).join(' · ')}</div>}
         <p className={l.description ? 'extract' : 'muted'}>
           {l.description ?? (plain ? 'Obični objekat bez naziva u OpenStreetMap podacima.' : 'Ovaj objekat nema svoj Wikipedia članak.')}
         </p>

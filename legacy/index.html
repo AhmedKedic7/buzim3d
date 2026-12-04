@@ -635,7 +635,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   const b = buildingAtTri(hit.faceIndex);
   const lm = landmarks.find(l => l.building === b);
   if (lm) select(lm);
-  else select({ name: 'Stambeni objekat', kind: 'Zgrada', building: b, plain: true });
+  else select({ name: 'Stambeni objekat', kind: '', building: b, plain: true });
 });
 renderer.domElement.addEventListener('pointermove', e => {
   if (e.buttons) return;

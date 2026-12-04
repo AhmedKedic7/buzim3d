@@ -525,7 +525,7 @@ export class MapEngine {
       if (!p) return this.events.onSelect(null);
       if ('plain' in p) {
         this.events.onSelect({
-          id: `way-${p.plain.id}`, name: 'Stambeni objekat', kind: 'Zgrada',
+          id: `way-${p.plain.id}`, name: 'Stambeni objekat', kind: '',
           category: 'building', wiki: null, buildingIndex: p.index, pos: [0, 0, 0], listed: false,
           osmUrl: `https://www.openstreetmap.org/way/${p.plain.id}`,
         });
