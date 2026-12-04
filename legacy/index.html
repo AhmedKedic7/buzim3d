@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bužim 3D</title>
+<style>
+  :root {
+    --ink: #1d2320; --muted: #5d6862; --panel: rgba(250, 248, 243, 0.94);
+    --line: rgba(29, 35, 32, 0.12); --accent: #b4532a; --accent-ink: #fff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfdde3;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 6px 24px rgba(20, 30, 25, 0.14); backdrop-filter: blur(6px); }
+
+  #brand { position: fixed; top: 16px; left: 16px; width: 270px; padding: 14px 16px 10px; z-index: 5; }
+  #brand h1 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+  #brand p { margin: 2px 0 10px; color: var(--muted); font-size: 13px; }
+  #places { list-style: none; margin: 0 -8px; padding: 0; max-height: 44vh; overflow: auto; }
+  #places li button { all: unset; display: flex; gap: 8px; align-items: baseline; width: 100%;
+    padding: 6px 8px; border-radius: 6px; cursor: pointer; box-sizing: border-box; }
+  #places li button:hover { background: rgba(180, 83, 42, 0.09); }
+  #places .k { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; }
+  #places .w { color: var(--accent); font-size: 11px; font-weight: 600; }
+  #places h2 { font-size: 11px; color: var(--muted); font-weight: 600; margin: 10px 8px 2px; }
+
+  #tools { position: fixed; top: 16px; right: 16px; display: flex; gap: 6px; z-index: 5; }
+  #tools button { font: inherit; padding: 8px 12px; cursor: pointer; color: var(--ink); }
+  #tools button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+  #info { position: fixed; right: 16px; top: 64px; width: 360px; max-height: calc(100vh - 110px);
+    overflow: auto; z-index: 6; display: none; }
+  #info.open { display: block; }
+  #info img { width: 100%; height: 190px; object-fit: cover; border-radius: 10px 10px 0 0; display: block; }
+  #info .body { padding: 14px 16px 16px; }
+  #info h3 { margin: 0 0 2px; font-size: 19px; line-height: 1.2; padding-right: 24px; }
+  #info .kind { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  #info .extract { margin: 0 0 14px; }
+  #info .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  #info a.btn { display: inline-block; padding: 8px 12px; border-radius: 7px; text-decoration: none;
+    background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 13px; }
+  #info a.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  #info .close { position: absolute; top: 8px; right: 8px; border: 0; background: rgba(255,255,255,.85);
+    width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 16px; line-height: 1; }
+  #info .muted { color: var(--muted); font-size: 13px; }
+
+  .label { pointer-events: auto; cursor: pointer; padding: 3px 8px; border-radius: 12px; font-size: 12px;
+    font-weight: 600; white-space: nowrap; background: rgba(255,255,255,.92); color: var(--ink);
+    border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.15); transform: translateY(-6px); }
+  .label.wiki { background: var(--accent); color: #fff; border-color: transparent; }
+  .label.wiki::before { content: "W "; opacity: .8; font-family: Georgia, serif; }
+  .label.place { background: transparent; border: 0; box-shadow: none; font-size: 15px; color: #fff;
+    text-shadow: 0 1px 3px rgba(0,0,0,.6); pointer-events: none; }
+  .label.minor { font-weight: 500; font-size: 11px; padding: 2px 6px; }
+
+  #hint { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 7px 12px;
+    font-size: 12px; color: var(--muted); z-index: 4; }
+  #attrib { position: fixed; right: 8px; bottom: 6px; font-size: 11px; color: #333; z-index: 4;
+    background: rgba(255,255,255,.7); padding: 1px 6px; border-radius: 4px; }
+  #attrib a { color: inherit; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 15px;
+    color: var(--muted); z-index: 10; background: #cfdde3; }
+
+  @media (max-width: 700px) {
+    #brand { width: calc(100vw - 32px); }
+    #places { max-height: 22vh; }
+    #tools { top: auto; bottom: 48px; right: 16px; }
+    #info { left: 16px; right: 16px; width: auto; top: auto; bottom: 16px; max-height: 55vh; }
+    #hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="loading">Učitavam Bužim…</div>
+<div id="app"></div>
+
+<div id="brand" class="card">
+  <h1>Bužim 3D</h1>
+  <p>Klikni na označenu zgradu za Wikipediju.</p>
+  <ul id="places"></ul>
+</div>
+
+<div id="tools">
+  <button class="card" id="btnTraffic" aria-pressed="true" title="Saobraćaj">🚗 Saobraćaj</button>
+  <button class="card" id="btnFollow" aria-pressed="false" title="Prati auto">🎥 Prati auto</button>
+  <button class="card" id="btnNight" aria-pressed="false" title="Dan / noć">🌙 Noć</button>
+  <button class="card" id="btnHome" title="Početni pogled">⌂</button>
+</div>
+
+<div id="info" class="card"></div>
+<div id="hint" class="card">Lijevi klik + povuci: pomjeri · desni klik: rotiraj · točkić: zum</div>
+<div id="attrib">Podaci © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Wikipedia</div>
+
+<script src="buzim.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { MapControls } from 'three/addons/controls/MapControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const D = window.BUZIM_DATA;
+const NAME_FIXES = { 'Gradska džamijia': 'Gradska džamija' };
+const fixName = n => NAME_FIXES[n] || n;
+
+// ---------------------------------------------------------------- scene setup
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+app.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(innerWidth, innerHeight);
+Object.assign(labelRenderer.domElement.style, { position: 'fixed', inset: '0', pointerEvents: 'none' });
+app.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+const DAY = { sky: 0xbcd3dc, fog: 0xc9dbe0, hemi: 1.0, sun: 2.2, amb: 0.35 };
+const NIGHT = { sky: 0x0d1626, fog: 0x0d1626, hemi: 0.18, sun: 0.12, amb: 0.12 };
+scene.background = new THREE.Color(DAY.sky);
+scene.fog = new THREE.Fog(DAY.fog, 1200, 4200);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 9000);
+const controls = new MapControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = 1.42;
+controls.minDistance = 25;
+controls.maxDistance = 3200;
+controls.screenSpacePanning = false;
+
+const hemi = new THREE.HemisphereLight(0xeaf4ff, 0x5e6b48, DAY.hemi);
+scene.add(hemi);
+const amb = new THREE.AmbientLight(0xffffff, DAY.amb);
+scene.add(amb);
+const sun = new THREE.DirectionalLight(0xfff1dc, DAY.sun);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 1600 });
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.6;
+scene.add(sun, sun.target);
+const SUN_OFFSET = new THREE.Vector3(-380, 620, 300);
+
+// map coords: x = east, y = north  ->  world: x, -z
+const W = (x, y, h = 0) => new THREE.Vector3(x, h, -y);
+const pairs = p => { const out = []; for (let i = 0; i < p.length; i += 2) out.push([p[i], p[i + 1]]); return out; };
+
+// ---------------------------------------------------------------- ground + land use
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000),
+  new THREE.MeshLambertMaterial({ color: 0x8fa868 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const AREA_COL = { forest: 0x5f7f45, wood: 0x5f7f45, grass: 0x9bb874, meadow: 0x9db56d, farmland: 0xb3b77a,
+  residential: 0xa6b28a, retail: 0xc2b9a6, commercial: 0xc2b9a6, industrial: 0xb5ada0, cemetery: 0x8faa7a,
+  school: 0xd6cba8, park: 0x8db86a, pitch: 0x79a85a, water: 0x5d8fb3, orchard: 0x9fb46a, default: 0xa7b285 };
+{
+  const geos = [];
+  for (const a of D.areas) {
+    const pts = pairs(a.p);
+    if (pts.length < 3) continue;
+    const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+    const g = new THREE.ShapeGeometry(shape);
+    g.rotateX(-Math.PI / 2);
+    const y = a.t === 'forest' || a.t === 'wood' ? 0.06 : 0.04;
+    g.translate(0, y, 0);
+    paint(g, AREA_COL[a.t] ?? AREA_COL.default);
+    geos.push(strip(g));
+  }
+  if (geos.length) {
+    const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    m.receiveShadow = true;
+    scene.add(m);
+  }
+}
+
+function paint(g, hex, jitter = 0) {
+  const c = new THREE.Color(hex);
+  const n = g.attributes.position.count, arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return g;
+}
+function strip(g) {   // make geometries merge-compatible: non-indexed, position+normal+color only
+  if (g.index) g = g.toNonIndexed();
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k);
+  if (!g.attributes.normal) g.computeVertexNormals();
+  g.clearGroups();
+  return g;
+}
+
+// ---------------------------------------------------------------- ribbons (roads, rivers, markings)
+function ribbon(pts, width, y, out, color) {
+  const hw = width / 2, n = pts.length;
+  if (n < 2) return;
+  const L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], a = pts[Math.max(i - 1, 0)], b = pts[Math.min(i + 1, n - 1)];
+    let d1x = p[0] - a[0], d1y = p[1] - a[1], d2x = b[0] - p[0], d2y = b[1] - p[1];
+    const l1 = Math.hypot(d1x, d1y) || 1, l2 = Math.hypot(d2x, d2y) || 1;
+    d1x /= l1; d1y /= l1; d2x /= l2; d2y /= l2;
+    if (i === 0) { d1x = d2x; d1y = d2y; }
+    if (i === n - 1) { d2x = d1x; d2y = d1y; }
+    let tx = d1x + d2x, ty = d1y + d2y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const nx = -ty, ny = tx;
+    const miter = Math.min(1 / Math.max(nx * -d2y + ny * d2x, 0.35), 2.5);
+    L.push([p[0] + nx * hw * miter, p[1] + ny * hw * miter]);
+    R.push([p[0] - nx * hw * miter, p[1] - ny * hw * miter]);
+  }
+  for (let i = 0; i < n - 1; i++) {
+    const quad = [L[i], R[i], R[i + 1], L[i], R[i + 1], L[i + 1]];
+    for (const [x, yy] of quad) { out.pos.push(x, y, -yy); out.col.push(color.r, color.g, color.b); }
+  }
+  // round-ish end caps hide gaps at junctions
+  for (const p of [pts[0], pts[n - 1]]) {
+    const seg = 8;
+    for (let k = 0; k < seg; k++) {
+      const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
+      out.pos.push(p[0], y, -p[1], p[0] + Math.cos(a1) * hw, y, -(p[1] + Math.sin(a1) * hw),
+        p[0] + Math.cos(a0) * hw, y, -(p[1] + Math.sin(a0) * hw));
+      for (let j = 0; j < 3; j++) out.col.push(color.r, color.g, color.b);
+    }
+  }
+}
+function ribbonMesh(out, mat) {
+  const P = out.pos;   // make every triangle face up (consistent winding)
+  for (let i = 0; i < P.length; i += 9) {
+    const ux = P[i + 3] - P[i], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vz = P[i + 8] - P[i + 2];
+    if (uz * vx - ux * vz < 0) for (let k = 0; k < 3; k++) { const t = P[i + 3 + k]; P[i + 3 + k] = P[i + 6 + k]; P[i + 6 + k] = t; }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(out.col, 3));
+  g.computeVertexNormals();
+  // ribbons are flat: force normals up (winding may vary)
+  const nrm = g.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);
+  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m;
+}
+
+const ROAD = {
+  primary: { w: 8.5, v: 13.5, y: 0.32, c: 0x55585c, wt: 4 }, primary_link: { w: 6, v: 9, y: 0.3, c: 0x55585c, wt: 3 },
+  secondary: { w: 7.5, v: 12, y: 0.3, c: 0x5b5e62, wt: 3 }, tertiary: { w: 7, v: 11, y: 0.28, c: 0x606367, wt: 3 },
+  unclassified: { w: 5.5, v: 9, y: 0.26, c: 0x67696c, wt: 2 }, residential: { w: 5.2, v: 8, y: 0.24, c: 0x6a6c6f, wt: 2 },
+  living_street: { w: 4.5, v: 5, y: 0.24, c: 0x6f7173, wt: 1 }, service: { w: 3.8, v: 5, y: 0.22, c: 0x76787a, wt: 0.5 },
+  path: { w: 1.6, v: 0, y: 0.2, c: 0xb9a888, wt: 0 },
+};
+{
+  const out = { pos: [], col: [] }, marks = { pos: [], col: [] }, water = { pos: [], col: [] };
+  const white = new THREE.Color(0xf2f0e6);
+  for (const r of D.roads) {
+    const spec = ROAD[r.t] || ROAD.residential;
+    const pts = pairs(r.p);
+    ribbon(pts, spec.w, spec.y, out, new THREE.Color(spec.c));
+    if (['primary', 'secondary', 'tertiary'].includes(r.t)) dashes(pts, spec.y + 0.03, marks, white);
+  }
+  for (const w of D.water) {
+    const width = w.t === 'river' ? 11 : w.t === 'stream' ? (w.name === 'Bužimica' ? 7 : 3.5) : 2;
+    ribbon(pairs(w.p), width, 0.12, water, new THREE.Color(0x4f86ab));
+  }
+  const roadMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  scene.add(ribbonMesh(out, roadMat));
+  scene.add(ribbonMesh(marks, new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
+  scene.add(ribbonMesh(water, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: 0x88aacc, polygonOffset: true, polygonOffsetFactor: -1 })));
+}
+function dashes(pts, y, out, color) {
+  let carry = 0; const DASH = 3, GAP = 6;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+    const len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len;
+    let s = carry;
+    while (s < len) {
+      const e = Math.min(s + DASH, len);
+      ribbon([[ax + ux * s, ay + uy * s], [ax + ux * e, ay + uy * e]], 0.18, y, out, color);
+      s += DASH + GAP;
+    }
+    carry = s - len;
+  }
+}
+
+// ---------------------------------------------------------------- buildings
+const WALLS = [0xf1ece1, 0xe9e2d2, 0xf4f1ea, 0xe6dccb, 0xdcd6cb, 0xefe5d3];
+const ROOFS = [0xa4472c, 0x9b3f28, 0xb0563a, 0x8a3b27, 0x6e4a3a, 0x9d4a33];
+const buildingIndexOfTri = [];  // [triStart, buildingIdx] ascending
+const pickables = [];
+let triCount = 0;
+const bGeos = [];
+const tmp = new THREE.Color();
+
+D.buildings.forEach((b, bi) => {
+  const parts = [];
+  const pts = pairs(b.p);
+  const isCastle = !!b.castle;
+  const wallHex = isCastle ? 0x9c9486 : (b.info && b.info.name === 'Stara drvena džamija') ? 0x7a5236 : WALLS[b.c];
+  const wallH = b.h;
+  try {
+    const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+    if (isCastle) {   // hollow fortress: outer wall ~4 m thick around a courtyard
+      const [cx, cy] = centroidOf(b.p);
+      const r = Math.max(...pts.map(([x, y]) => Math.hypot(x - cx, y - cy)));
+      const k = Math.max(0.5, 1 - 8 / r);
+      shape.holes.push(new THREE.Path(pts.map(([x, y]) => new THREE.Vector2(cx + (x - cx) * k, cy + (y - cy) * k))));
+    }
+    const g = new THREE.ExtrudeGeometry(shape, { depth: wallH, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2);
+    // colour walls vs flat roof by normal
+    const n = g.attributes.normal, col = new Float32Array(n.count * 3);
+    const wc = new THREE.Color(wallHex), rc = new THREE.Color(isCastle ? 0x8b8478 : 0x8c8a86);
+    for (let i = 0; i < n.count; i++) {
+      const c = n.getY(i) > 0.5 ? rc : wc;
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    parts.push(strip(g));
+  } catch (e) { return; }
+
+  if (b.r) parts.push(hipRoof(b.r, wallH, b.info?.name === 'Stara drvena džamija' ? 0x4b3a2d : ROOFS[(b.id >> 3) % ROOFS.length]));
+  if (b.m) parts.push(minaret(pts, wallH, b.info?.name === 'Stara drvena džamija'));
+  if (isCastle) parts.push(...castleTowers(pts, wallH));
+
+  const merged = parts.length > 1 ? mergeGeometries(parts) : parts[0];
+  buildingIndexOfTri.push([triCount, bi]);
+  triCount += merged.attributes.position.count / 3;
+  bGeos.push(merged);
+});
+
+function hipRoof([cx, cy, ang, L, Wd], h0, hex) {
+  const o = 0.45; L += o * 2; Wd += o * 2;
+  const rh = Math.min(Wd * 0.38, 4.2), ridge = Math.max(L - Wd, 0) / 2;
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  const P = (u, v, h) => [cx + u * ca - v * sa, h, -(cy + u * sa + v * ca)];
+  const c1 = P(-L / 2, -Wd / 2, h0), c2 = P(L / 2, -Wd / 2, h0), c3 = P(L / 2, Wd / 2, h0), c4 = P(-L / 2, Wd / 2, h0);
+  const r1 = P(-ridge, 0, h0 + rh), r2 = P(ridge, 0, h0 + rh);
+  const tris = [c1, c2, r2, c1, r2, r1, c2, c3, r2, c3, c4, r1, c3, r1, r2, c4, c1, r1, c1, c3, c2, c1, c4, c3];
+  const pos = new Float32Array(tris.flat());
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  // make sure faces point outward/up (winding differs after the y-flip)
+  const nrm = g.attributes.normal;
+  for (let i = 0; i < nrm.count; i += 3) {
+    if (nrm.getY(i) < 0 && i < 18) { // swap winding of this triangle
+      for (let k = 0; k < 3; k++) { const a = pos[(i + 1) * 3 + k]; pos[(i + 1) * 3 + k] = pos[(i + 2) * 3 + k]; pos[(i + 2) * 3 + k] = a; }
+    }
+  }
+  g.computeVertexNormals();
+  const col = new THREE.Color(hex);
+  return paint(g, col.getHex());
+}
+function minaret(pts, h, wooden) {
+  let cx = 0, cy = 0; pts.forEach(p => { cx += p[0]; cy += p[1]; }); cx /= pts.length; cy /= pts.length;
+  const [px, py] = pts[0]; const mx = px + (cx - px) * 0.18, my = py + (cy - py) * 0.18;
+  const H = wooden ? 17 : 32, r = wooden ? 1.3 : 1.25;
+  const shaft = new THREE.CylinderGeometry(r, r * 1.1, H, 12); shaft.translate(mx, H / 2, -my);
+  const balc = new THREE.CylinderGeometry(r * 1.6, r * 1.6, 0.6, 12); balc.translate(mx, H * 0.78, -my);
+  const cone = new THREE.ConeGeometry(r * 1.15, wooden ? 5 : 7, 12); cone.translate(mx, H + (wooden ? 2.5 : 3.5), -my);
+  const c = wooden ? 0x6b4a30 : 0xf6f4ee;
+  return mergeGeometries([paint(strip(shaft), c), paint(strip(balc), c), paint(strip(cone), wooden ? 0x3f3128 : 0x5c6670)]);
+}
+function castleTowers(pts, h) {
+  const out = [];
+  pts.forEach(([x, y], i) => {
+    if (i % 3) return;
+    const t = new THREE.CylinderGeometry(5.2, 5.8, h + 5, 16); t.translate(x, (h + 5) / 2, -y);
+    const r = new THREE.ConeGeometry(6.2, 6, 16); r.translate(x, h + 8, -y);
+    out.push(paint(strip(t), 0x948c7e), paint(strip(r), 0x7c4a34));
+  });
+  return out;
+}
+
+const buildingMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+const buildings = new THREE.Mesh(mergeGeometries(bGeos), buildingMat);
+buildings.castShadow = buildings.receiveShadow = true;
+scene.add(buildings);
+pickables.push(buildings);
+
+function buildingAtTri(tri) {
+  let lo = 0, hi = buildingIndexOfTri.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (buildingIndexOfTri[mid][0] <= tri) lo = mid; else hi = mid - 1; }
+  return D.buildings[buildingIndexOfTri[lo][1]];
+}
+
+// ---------------------------------------------------------------- trees
+{
+  const n = D.trees.length / 2;
+  const crownGeo = new THREE.ConeGeometry(2.6, 7, 7); crownGeo.translate(0, 6, 0);
+  const trunkGeo = new THREE.CylinderGeometry(0.3, 0.4, 2.6, 5); trunkGeo.translate(0, 1.3, 0);
+  const crowns = new THREE.InstancedMesh(crownGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: 0x5b4330 }), n);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+  const greens = [0x46663a, 0x557a3f, 0x3e5c35, 0x5f8445, 0x4c6e3a].map(h => new THREE.Color(h));
+  for (let i = 0; i < n; i++) {
+    const k = Math.sin(i * 12.9898) * 43758.5453, r = k - Math.floor(k);
+    const sc = 0.7 + r * 0.8;
+    p.set(D.trees[i * 2], 0, -D.trees[i * 2 + 1]);
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r * 6.28);
+    s.set(sc, sc * (0.85 + r * 0.4), sc);
+    m.compose(p, q, s);
+    crowns.setMatrixAt(i, m); trunks.setMatrixAt(i, m);
+    crowns.setColorAt(i, greens[Math.floor(r * greens.length)]);
+  }
+  crowns.castShadow = true;
+  scene.add(crowns, trunks);
+}
+
+// ---------------------------------------------------------------- road graph + cars
+const graph = { edges: [], adj: new Map() };
+{
+  const use = new Map();
+  const drivable = D.roads.filter(r => ROAD[r.t] && ROAD[r.t].v > 0 && r.n.length * 2 === r.p.length);
+  for (const r of drivable) r.n.forEach((id, i) => use.set(id, (use.get(id) || 0) + (i === 0 || i === r.n.length - 1 ? 2 : 1)));
+  for (const r of drivable) {
+    const pts = pairs(r.p);
+    let start = 0;
+    for (let i = 1; i < r.n.length; i++) {
+      if (use.get(r.n[i]) > 1 || i === r.n.length - 1) {
+        const seg = pts.slice(start, i + 1);
+        const cum = [0];
+        for (let k = 1; k < seg.length; k++) cum.push(cum[k - 1] + Math.hypot(seg[k][0] - seg[k - 1][0], seg[k][1] - seg[k - 1][1]));
+        if (cum[cum.length - 1] > 0.5) {
+          const e = { id: graph.edges.length, a: r.n[start], b: r.n[i], pts: seg, cum, len: cum[cum.length - 1], spec: ROAD[r.t], oneway: !!r.ow };
+          graph.edges.push(e);
+          addAdj(e.a, { e, dir: 1 }); if (!e.oneway) addAdj(e.b, { e, dir: -1 });
+        }
+        start = i;
+      }
+    }
+  }
+  function addAdj(node, v) { if (!graph.adj.has(node)) graph.adj.set(node, []); graph.adj.get(node).push(v); }
+}
+
+const CAR_COLORS = [0xd8d8d8, 0x1f1f22, 0xb8bcc2, 0x2a4f8c, 0x9e1b1b, 0xf3f3f0, 0x3e4a3d, 0x6b6f75, 0xc9a227, 0x7b2f3b, 0x1d6f8a];
+// Each vehicle = 2 meshes (painted body + lights), geometry cached per kind/colour -> few draw calls.
+const carBodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const carLightMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xbbbbbb });
+const vehicleCache = new Map();
+function box(w, h, d, x, y, z, hex) { return paint(strip(new THREE.BoxGeometry(w, h, d).translate(x, y, z)), hex); }
+function vehicleGeo(kind, hex) {
+  const key = kind + hex;
+  if (vehicleCache.has(key)) return vehicleCache.get(key);
+  const GLASS = 0x27323d, TYRE = 0x151515, parts = [], lights = [];
+  let len = 4.2, wid = 1.8;
+  if (kind === 'bus') {
+    len = 11; wid = 2.5;
+    parts.push(box(11, 2.8, 2.5, 0, 1.8, 0, hex), box(10.4, 0.8, 2.56, 0, 2.4, 0, GLASS), box(0.05, 1.2, 2.2, 5.51, 2.2, 0, GLASS));
+  } else if (kind === 'van') {
+    len = 5.2; wid = 2.0;
+    parts.push(box(5.2, 2.1, 2.0, 0, 1.35, 0, hex), box(0.9, 0.7, 2.02, 1.9, 1.85, 0, GLASS));
+  } else {
+    parts.push(box(4.2, 0.9, 1.8, 0, 0.75, 0, hex), box(2.2, 0.7, 1.6, -0.25, 1.55, 0, GLASS), box(1.9, 0.08, 1.5, -0.3, 1.94, 0, hex));
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const w = new THREE.CylinderGeometry(0.36, 0.36, 0.3, 10).rotateX(Math.PI / 2).translate(sx * (len / 2 - 0.9), 0.36, sz * wid / 2);
+    parts.push(paint(strip(w), TYRE));
+  }
+  for (const sz of [-1, 1]) {
+    lights.push(box(0.08, 0.22, 0.4, len / 2 + 0.02, 0.85, sz * (wid / 2 - 0.35), 0xfff6d8));
+    lights.push(box(0.08, 0.22, 0.4, -len / 2 - 0.02, 0.85, sz * (wid / 2 - 0.35), 0xd01818));
+  }
+  const v = { body: mergeGeometries(parts), lights: mergeGeometries(lights), len };
+  vehicleCache.set(key, v);
+  return v;
+}
+function makeVehicle(kind) {
+  const hex = kind === 'bus' ? (Math.random() < .5 ? 0xe8e4d8 : 0x2b6aa8)
+    : kind === 'van' && Math.random() < .6 ? 0xf3f3f0 : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+  const v = vehicleGeo(kind, hex);
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(v.body, carBodyMat); body.castShadow = true;
+  g.add(body, new THREE.Mesh(v.lights, carLightMat));
+  return { obj: g, len: v.len };
+}
+
+const cars = [];
+const carGroup = new THREE.Group(); scene.add(carGroup);
+// spawn weight: road class x length, boosted near the town centre
+const CENTRE = (() => { const t = D.buildings.find(b => b.info?.name === 'Općina Bužim'); return t ? centroidOf(t.p) : [0, 0]; })();
+for (const e of graph.edges) {
+  const m = e.pts[Math.floor(e.pts.length / 2)];
+  e.w = e.len * e.spec.wt * (1 + 4 * Math.exp(-Math.hypot(m[0] - CENTRE[0], m[1] - CENTRE[1]) / 500));
+}
+const totalW = graph.edges.reduce((s, e) => s + e.w, 0);
+function randomEdge() {
+  let r = Math.random() * totalW;
+  for (const e of graph.edges) { r -= e.w; if (r <= 0) return e; }
+  return graph.edges[0];
+}
+const N_CARS = Math.min(220, Math.round(graph.edges.reduce((s, e) => s + e.len, 0) / 120));
+for (let i = 0; i < N_CARS; i++) {
+  const e = randomEdge();
+  const dir = e.oneway ? 1 : (Math.random() < .5 ? 1 : -1);
+  const kind = i % 37 === 0 ? 'bus' : i % 7 === 0 ? 'van' : 'car';
+  const v = makeVehicle(kind);
+  carGroup.add(v.obj);
+  cars.push({ ...v, kind, e, dir, s: Math.random() * e.len, speed: 0, heading: null, vmax: (0.85 + Math.random() * 0.3) * (kind === 'bus' ? 0.8 : 1) });
+}
+console.log(`Bužim 3D: ${graph.edges.length} road segments, ${N_CARS} vehicles`);
+
+function sampleEdge(e, dist) {
+  const cum = e.cum; let lo = 0, hi = cum.length - 2;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (cum[mid] <= dist) lo = mid; else hi = mid - 1; }
+  const a = e.pts[lo], b = e.pts[lo + 1], segLen = cum[lo + 1] - cum[lo] || 1;
+  const t = Math.min(Math.max((dist - cum[lo]) / segLen, 0), 1);
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / segLen, (b[1] - a[1]) / segLen];
+}
+function nextEdge(car) {
+  const node = car.dir > 0 ? car.e.b : car.e.a;
+  const opts = (graph.adj.get(node) || []).filter(o => !(o.e === car.e && o.dir === -car.dir));
+  if (!opts.length) {
+    if (!car.e.oneway) return { e: car.e, dir: -car.dir };   // dead end: turn around
+    const e = randomEdge(); return { e, dir: 1, respawn: true };
+  }
+  let tot = opts.reduce((s, o) => s + o.e.spec.wt + 0.2, 0), r = Math.random() * tot;
+  for (const o of opts) { r -= o.e.spec.wt + 0.2; if (r <= 0) return o; }
+  return opts[0];
+}
+const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; };
+
+let trafficOn = true;
+function updateCars(dt) {
+  // car-following: group by edge+direction, sort by progress
+  const lanes = new Map();
+  for (const c of cars) { const k = c.e.id * 2 + (c.dir > 0 ? 1 : 0); if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(c); }
+  for (const lane of lanes.values()) {
+    lane.sort((a, b) => a.s - b.s);
+    for (let i = 0; i < lane.length; i++) {
+      const c = lane[i], ahead = lane[i + 1];
+      let target = c.e.spec.v * c.vmax;
+      const remain = c.e.len - c.s;
+      if (remain < 12 && c.e.len > 15) target = Math.min(target, 4 + remain * 0.5);  // slow at junctions
+      if (ahead) {
+        const gap = ahead.s - c.s - (ahead.len + c.len) / 2;
+        target = Math.min(target, Math.max(0, (gap - 2.5) * 1.2));
+      }
+      c.speed += Math.max(Math.min(target - c.speed, 4 * dt), -9 * dt);
+      c.s += Math.max(c.speed, 0) * dt;
+      while (c.s >= c.e.len) {
+        const over = c.s - c.e.len, n = nextEdge(c);
+        c.e = n.e; c.dir = n.dir; c.s = n.respawn ? Math.random() * n.e.len : over;
+        if (n.respawn) c.heading = null;
+      }
+      const dist = c.dir > 0 ? c.s : c.e.len - c.s;
+      let [x, y, tx, ty] = sampleEdge(c.e, dist);
+      if (c.dir < 0) { tx = -tx; ty = -ty; }
+      const off = c.e.oneway ? 0 : c.e.spec.w * 0.25;
+      x += ty * off; y += -tx * off;              // drive on the right
+      const h = Math.atan2(ty, tx);
+      c.heading = c.heading == null ? h : lerpAngle(c.heading, h, 1 - Math.exp(-dt * 9));
+      c.obj.position.set(x, c.e.spec.y, -y);
+      c.obj.rotation.y = c.heading;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- labels
+const placesEl = document.getElementById('places');
+const landmarks = [];   // {name, kind, wiki, pos: Vector3, building?}
+function centroidOf(p) { let x = 0, y = 0; const n = p.length / 2; for (let i = 0; i < p.length; i += 2) { x += p[i]; y += p[i + 1]; } return [x / n, y / n]; }
+
+for (const b of D.buildings) {
+  if (!b.info) continue;
+  const [x, y] = centroidOf(b.p);
+  landmarks.push({ ...b.info, name: fixName(b.info.name), pos: W(x, y, b.h + (b.castle ? 16 : b.m ? 20 : 6)), building: b });
+}
+for (const l of D.landmarks) landmarks.push({ ...l, name: fixName(l.name), pos: W(l.x, l.y, 8) });
+for (const p of D.pins) {
+  if (p.place && !p.wiki) continue;
+  if (p.name === 'Bužim' && !p.place) continue;   // duplicate unnamed-type node
+  if (p.place === 'town') { landmarks.push({ ...p, name: 'Bužim', kind: 'Grad', pos: W(p.x, p.y, 70), townLabel: true }); continue; }
+  landmarks.push({ ...p, pos: W(p.x, p.y, p.place ? 30 : 7) });
+}
+// place names (villages/hamlets) as soft labels
+for (const p of D.pins) if (p.place && !p.wiki && p.place !== 'town') addLabel({ name: p.name, pos: W(p.x, p.y, 25) }, 'place');
+
+for (const l of landmarks) {
+  if (l.townLabel) { l.el = addLabel(l, 'place'); l.el.style.fontSize = '22px'; l.el.style.pointerEvents = 'auto'; l.el.style.cursor = 'pointer'; l.el.addEventListener('click', () => select(l)); continue; }
+  l.el = addLabel(l, l.wiki ? 'wiki' : 'minor');
+  l.el.addEventListener('click', ev => { ev.stopPropagation(); select(l); });
+}
+function addLabel(l, cls) {
+  const el = document.createElement('div');
+  el.className = 'label ' + cls; el.textContent = l.name;
+  const o = new CSS2DObject(el); o.position.copy(l.pos); scene.add(o);
+  el._obj = o;
+  return el;
+}
+
+// side list: Wikipedia landmarks first, then other named buildings
+{
+  const withWiki = landmarks.filter(l => l.wiki), other = landmarks.filter(l => !l.wiki && (l.building || l.area));
+  const section = (title, arr) => {
+    if (!arr.length) return;
+    const h = document.createElement('h2'); h.textContent = title; placesEl.appendChild(h);
+    for (const l of arr) {
+      const li = document.createElement('li'), btn = document.createElement('button');
+      btn.innerHTML = `<span></span>${l.wiki ? '<span class="w">W</span>' : ''}<span class="k"></span>`;
+      btn.firstChild.textContent = l.name; btn.lastChild.textContent = l.kind || '';
+      btn.addEventListener('click', () => select(l, true));
+      li.appendChild(btn); placesEl.appendChild(li);
+    }
+  };
+  section('Na Wikipediji', withWiki.sort((a, b) => (b.building ? 1 : 0) - (a.building ? 1 : 0)));
+  section('Ostala mjesta', other.sort((a, b) => a.name.localeCompare(b.name, 'bs')));
+}
+
+// ---------------------------------------------------------------- picking + info panel
+const info = document.getElementById('info');
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let highlight = null;
+const hlMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  if (!hit) { closeInfo(); return; }
+  const b = buildingAtTri(hit.faceIndex);
+  const lm = landmarks.find(l => l.building === b);
+  if (lm) select(lm);
+  else select({ name: 'Stambeni objekat', kind: `Zgrada · visina ≈ ${Math.round(b.h)} m`, building: b, plain: true });
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (e.buttons) return;
+  mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  const b = hit && buildingAtTri(hit.faceIndex);
+  renderer.domElement.style.cursor = b && b.info ? 'pointer' : '';
+});
+
+function highlightBuilding(b) {
+  if (highlight) { scene.remove(highlight); highlight.geometry.dispose(); highlight = null; }
+  if (!b) return;
+  const shape = new THREE.Shape(pairs(b.p).map(([x, y]) => new THREE.Vector2(x, y)));
+  const g = new THREE.ExtrudeGeometry(shape, { depth: b.h + (b.r ? Math.min(b.r[4] * 0.38, 4.2) : 0) + 0.6, bevelEnabled: false });
+  g.rotateX(-Math.PI / 2);
+  highlight = new THREE.Mesh(g, hlMat);
+  scene.add(highlight);
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const wikiCache = new Map();
+
+let selectToken = 0;
+async function select(l, fly = false) {
+  const token = ++selectToken;
+  highlightBuilding(l.building);
+  if (fly || l.townLabel) flyTo(l.pos, l.townLabel ? 900 : (+new URLSearchParams(location.search).get('d') || 260));
+  info.classList.add('open');
+  const osm = l.building && !l.plain ? `https://www.openstreetmap.org/way/${l.building.id}` : null;
+  const base = `<button class="close" aria-label="Zatvori">×</button>`;
+  if (!l.wiki) {
+    info.innerHTML = `${base}<div class="body"><h3>${esc(l.name)}</h3><div class="kind">${esc(l.kind || '')}${l.addr ? ' · ' + esc(l.addr) : ''}</div>
+      <p class="muted">${l.plain ? 'Obični objekat bez naziva u OpenStreetMap podacima.' : 'Ovaj objekat nema svoj Wikipedia članak.'}</p>
+      <div class="actions"><a class="btn ghost" target="_blank" rel="noopener" href="https://bs.wikipedia.org/wiki/Bu%C5%BEim">Bužim na Wikipediji</a>
+      ${osm ? `<a class="btn ghost" target="_blank" rel="noopener" href="${osm}">OpenStreetMap</a>` : ''}</div></div>`;
+    info.querySelector('.close').onclick = closeInfo;
+    return;
+  }
+  const [lang, ...rest] = l.wiki.split(':'); const title = rest.join(':');
+  const url = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+  info.innerHTML = `${base}<div class="body"><h3>${esc(l.name)}</h3><div class="kind">${esc(l.kind || '')}</div>
+    <p class="extract muted">Učitavam sa Wikipedije…</p>
+    <div class="actions"><a class="btn" target="_blank" rel="noopener" href="${url}">Otvori na Wikipediji ↗</a></div></div>`;
+  info.querySelector('.close').onclick = closeInfo;
+
+  const key = l.wiki;
+  try {
+    if (!wikiCache.has(key)) {
+      const sumP = fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`).then(r => r.ok ? r.json() : null);
+      const enP = fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&prop=langlinks&lllang=en&llprop=url&format=json&origin=*&titles=${encodeURIComponent(title)}`)
+        .then(r => r.json()).then(j => { const pg = Object.values(j.query.pages)[0]; return pg.langlinks?.[0]?.url || null; }).catch(() => null);
+      wikiCache.set(key, Promise.all([sumP, enP]));
+    }
+    const [sum, en] = await wikiCache.get(key);
+    if (token !== selectToken || !info.classList.contains('open')) return;
+    const img = sum?.thumbnail?.source ? `<img src="${esc(sum.originalimage?.width < 1200 ? sum.originalimage.source : sum.thumbnail.source)}" alt="">` : '';
+    info.innerHTML = `${base}${img}<div class="body"><h3>${esc(sum?.title || l.name)}</h3><div class="kind">${esc(sum?.description || l.kind || '')}</div>
+      <p class="extract">${esc(sum?.extract || 'Sažetak nije dostupan.')}</p>
+      <div class="actions"><a class="btn" target="_blank" rel="noopener" href="${esc(sum?.content_urls?.desktop?.page || url)}">Otvori na Wikipediji ↗</a>
+      ${en ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(en)}">English ↗</a>` : ''}</div></div>`;
+    info.querySelector('.close').onclick = closeInfo;
+  } catch (err) {
+    const p = info.querySelector('.extract'); if (p) p.textContent = 'Sažetak se nije mogao učitati — otvori članak direktno.';
+  }
+}
+function closeInfo() { selectToken++; info.classList.remove('open'); highlightBuilding(null); }
+
+// ---------------------------------------------------------------- camera
+const fortress = landmarks.find(l => l.building?.castle);
+const townHall = landmarks.find(l => l.name === 'Općina Bužim') || fortress;
+const HOME = { target: townHall.pos.clone().setY(0), offset: new THREE.Vector3(-420, 380, 520) };
+camera.position.copy(HOME.target).add(HOME.offset);
+controls.target.copy(HOME.target);
+
+let flight = null;
+const SNAP = new URLSearchParams(location.search).has('snap');  // testing: jump instead of animating
+function flyTo(pos, dist = 260) {
+  const target = pos.clone().setY(0);
+  const dir = camera.position.clone().sub(controls.target).setY(0).normalize();
+  if (!isFinite(dir.x)) dir.set(-0.6, 0, 0.8);
+  const camEnd = target.clone().add(dir.multiplyScalar(dist * 0.85)).setY(dist * 0.6);
+  flight = { t: 0, fromT: controls.target.clone(), toT: target, fromC: camera.position.clone(), toC: camEnd };
+}
+function flyHome() {
+  flight = { t: 0, fromT: controls.target.clone(), toT: HOME.target.clone(), fromC: camera.position.clone(), toC: HOME.target.clone().add(HOME.offset) };
+}
+
+// ---------------------------------------------------------------- UI buttons
+const btnTraffic = document.getElementById('btnTraffic'), btnNight = document.getElementById('btnNight');
+btnTraffic.onclick = () => { trafficOn = !trafficOn; btnTraffic.setAttribute('aria-pressed', trafficOn); carGroup.visible = trafficOn; };
+let night = false;
+btnNight.onclick = () => {
+  night = !night; btnNight.setAttribute('aria-pressed', night);
+  const P = night ? NIGHT : DAY;
+  scene.background.set(P.sky); scene.fog.color.set(P.fog);
+  hemi.intensity = P.hemi; sun.intensity = P.sun; amb.intensity = P.amb;
+  sun.color.set(night ? 0x9fb4ff : 0xfff1dc);
+  carLightMat.color.set(night ? 0xffffff : 0xbbbbbb);
+  buildingMat.emissive.set(night ? 0x2a2010 : 0x000000);
+  btnNight.textContent = night ? '☀️ Dan' : '🌙 Noć';
+};
+document.getElementById('btnHome').onclick = () => { closeInfo(); stopFollow(); flyHome(); };
+const btnFollow = document.getElementById('btnFollow');
+let follow = null;
+function startFollow() {
+  if (!trafficOn) btnTraffic.click();
+  const pool = cars.filter(c => c.kind !== 'bus' && c.e.spec.wt >= 2);
+  follow = (pool.length ? pool : cars)[Math.floor(Math.random() * (pool.length || cars.length))];
+  btnFollow.setAttribute('aria-pressed', 'true'); btnFollow.textContent = '🎥 Drugo auto';
+  flight = null;
+}
+function stopFollow() { follow = null; btnFollow.setAttribute('aria-pressed', 'false'); btnFollow.textContent = '🎥 Prati auto'; }
+btnFollow.onclick = () => startFollow();
+renderer.domElement.addEventListener('wheel', () => { if (follow) stopFollow(); }, { passive: true });
+renderer.domElement.addEventListener('pointerdown', e => { if (follow && e.button === 2) stopFollow(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeInfo(); });
+
+// ---------------------------------------------------------------- loop
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); labelRenderer.setSize(innerWidth, innerHeight);
+});
+
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (flight) {
+    flight.t = SNAP ? 1 : Math.min(flight.t + dt / 1.4, 1);
+    const k = flight.t < .5 ? 4 * flight.t ** 3 : 1 - (-2 * flight.t + 2) ** 3 / 2;
+    controls.target.lerpVectors(flight.fromT, flight.toT, k);
+    camera.position.lerpVectors(flight.fromC, flight.toC, k);
+    if (flight.t >= 1) flight = null;
+  }
+  if (trafficOn) updateCars(dt);
+  if (follow) {   // chase camera behind the followed car
+    const p = follow.obj.position, h = follow.obj.rotation.y;
+    const want = new THREE.Vector3(p.x - Math.cos(h) * 18, p.y + 8, p.z + Math.sin(h) * 18);
+    camera.position.lerp(want, 1 - Math.exp(-dt * (SNAP ? 1e3 : 3)));
+    controls.target.lerp(p, 1 - Math.exp(-dt * (SNAP ? 1e3 : 6)));
+  }
+  controls.update();
+
+  // shadows follow the view
+  sun.target.position.copy(controls.target);
+  sun.position.copy(controls.target).add(SUN_OFFSET);
+
+  // fade minor labels with distance
+  const camDist = camera.position.distanceTo(controls.target);
+  for (const l of landmarks) {
+    if (!l.el || l.townLabel) continue;
+    const d = camera.position.distanceTo(l.pos);
+    l.el._obj.visible = l.wiki ? d < 2600 : (d < 700 && camDist < 900);
+  }
+
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+document.getElementById('loading').remove();
+// deep link: index.html#Stari grad Bužim
+function fromHash() {
+  const want = decodeURIComponent(location.hash.slice(1)).toLowerCase();
+  if (!want) return;
+  const l = landmarks.find(x => x.name.toLowerCase() === want) || landmarks.find(x => x.name.toLowerCase().includes(want));
+  if (l) select(l, true);
+}
+addEventListener('hashchange', fromHash);
+fromHash();
+if (new URLSearchParams(location.search).has('follow')) startFollow();
+if (new URLSearchParams(location.search).has('night')) btnNight.click();
+frame();
+</script>
+</body>
+</html>

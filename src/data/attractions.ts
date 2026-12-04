@@ -1,0 +1,43 @@
+import type { Attraction } from '@/lib/map/types';
+
+/**
+ * Attractions with their own 3D model and info panel.
+ * Position: `lat`/`lon` (right-click a spot in Google Maps to copy coordinates),
+ * or `osmWay` = id of the area in OpenStreetMap (openstreetmap.org/way/<id>).
+ * Set `wiki: 'bs:Article title'` to show a Wikipedia summary.
+ */
+export const ATTRACTIONS: Attraction[] = [
+  {
+    id: 'fiskija',
+    name: 'Fiskija',
+    kind: 'Javna česma · atrakcija',
+    // next to Centar za kulturu, sport i informisanje (approximate position)
+    lat: 45.06084,
+    lon: 16.03247,
+    description:
+      'Javna česma u centru Bužima, odmah kod Centra za kulturu, sport i informisanje. Jedna od atrakcija grada.',
+    wiki: null,
+    model: 'fountain',
+    links: [
+      { label: 'Google Maps', url: 'https://www.google.com/maps/search/?api=1&query=45.06084,16.03247' },
+    ],
+  },
+  {
+    id: 'turbe-izeta-nanica',
+    name: 'Turbe generala Izeta Nanića',
+    kind: 'Turbe · spomen-obilježje',
+    osmWay: 304077095,
+    description: 'Turbe generala Izeta Nanića i šehida 505. viteške brigade.',
+    wiki: 'bs:Izet Nanić',
+    model: 'turbe',
+  },
+  {
+    id: 'gradski-stadion',
+    name: 'Gradski stadion Bužim',
+    kind: 'Stadion · NK Vitez Bužim',
+    osmWay: 258741542,
+    description: 'Gradski stadion u Bužimu, domaći teren NK Vitez Bužim (oko 500 mjesta).',
+    wiki: 'bs:NK Vitez Bužim',
+    model: 'stadium',
+  },
+];
