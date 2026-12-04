@@ -59,6 +59,8 @@ export interface Landmark {
   osmUrl?: string;
   /** shown in the sidebar list */
   listed: boolean;
+  /** label always visible (named via src/data/places.ts) */
+  pinned?: boolean;
 }
 
 /** Custom attraction defined in src/data/attractions.ts */

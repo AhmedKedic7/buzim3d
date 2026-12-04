@@ -75,6 +75,7 @@ html, body {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 .map-label.town { font-size: 22px; }
+.map-label.business { background: #1d2320; color: #fff; border-color: transparent; }
 .map-label.minor { font-weight: 500; font-size: 11px; padding: 2px 6px; }
 
 .hint {

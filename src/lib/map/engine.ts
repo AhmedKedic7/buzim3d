@@ -7,6 +7,7 @@ import {
 } from './geometry';
 import { NightLights } from './nightlights';
 import type { Terrain } from './terrain';
+import { HIDDEN_PINS, NAMED_BUILDINGS } from '@/data/places';
 import { ROAD, ROAD_LIFT, Traffic, type Car } from './traffic';
 import type { Attraction, BuildingData, Landmark, MapData, WaterData, XY } from './types';
 
@@ -423,12 +424,15 @@ export class MapEngine {
     const D = this.data, H = this.H;
     const covered = new Set(attractions.map(a => a.osmWay).filter(Boolean));
     D.buildings.forEach((b, bi) => {
-      if (!b.info) return;
+      const named = NAMED_BUILDINGS[b.id];
+      if (!b.info && !named) return;
       const [x, y] = centroidOf(b.p);
-      const name = fixName(b.info.name);
+      const name = named?.name ?? fixName(b.info!.name);
+      const wiki = named ? named.wiki ?? null : b.info!.wiki;
       this.landmarks.push({
-        id: slugify(name), name, kind: b.info.kind, wiki: b.info.wiki, addr: b.info.addr,
-        category: b.info.wiki ? 'wiki' : 'building', buildingIndex: bi, listed: true,
+        id: slugify(name), name, kind: named?.kind ?? b.info!.kind, wiki, addr: b.info?.addr,
+        description: named?.description, pinned: !!named,
+        category: wiki ? 'wiki' : 'building', buildingIndex: bi, listed: true,
         pos: [x, this.bTop[bi] + (b.castle ? 16 : b.m ? 20 : 6), -y], osmUrl: `https://www.openstreetmap.org/way/${b.id}`,
       });
     });
@@ -442,6 +446,7 @@ export class MapEngine {
     }
     for (const p of D.pins) {
       if (p.name === 'Bužim' && !p.place) continue;   // duplicate untyped node
+      if (HIDDEN_PINS.includes(p.name)) continue;
       const g = H(p.x, p.y);
       if (p.place === 'town') {
         this.landmarks.push({ id: 'buzim', name: 'Bužim', kind: 'Grad', wiki: p.wiki, category: 'town', pos: [p.x, g + 70, -p.y], listed: true });
@@ -455,8 +460,9 @@ export class MapEngine {
       }
     }
     for (const l of this.landmarks) {
-      const cls = l.category === 'town' ? 'place town' : l.category === 'attraction' ? `attraction ${l.id}` : l.wiki ? 'wiki' : 'minor';
-      this.addLabel(l, cls, l.category !== 'building' && l.category !== 'poi', true);
+      const cls = l.category === 'town' ? 'place town' : l.category === 'attraction' ? `attraction ${l.id}`
+        : l.wiki ? 'wiki' : l.pinned ? 'business' : 'minor';
+      this.addLabel(l, cls, l.pinned || (l.category !== 'building' && l.category !== 'poi'), true);
     }
   }
 
