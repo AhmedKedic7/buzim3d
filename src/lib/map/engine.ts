@@ -3,7 +3,7 @@ import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import {
   castleTowers, centroidOf, dashes, densify, fountain, hipRoof, merge, minaret, obb, paint, pairs, ribbon, ribbonMesh,
-  stadium, strip, turbe, type RibbonBuffer,
+  court, stadium, strip, turbe, type RibbonBuffer,
 } from './geometry';
 import { NightLights } from './nightlights';
 import type { Terrain } from './terrain';
@@ -142,6 +142,7 @@ export class MapEngine {
   focus(l: Landmark) {
     this.stopFollow();
     const CLOSE: Record<string, number> = { fiskija: 90, 'turbe-izeta-nanica': 75, 'gradski-stadion': 190 };
+    if (l.id.startsWith('igraliste')) CLOSE[l.id] = 95;
     const dist = l.category === 'town' ? 1100 : CLOSE[l.id] ?? 260;
     this.flyTo(new THREE.Vector3(...l.pos), dist);
   }
@@ -391,6 +392,12 @@ export class MapEngine {
         const s = stadium(loc.poly, this.H, lz[0] * toTown[0] + lz[1] * toTown[1] >= 0 ? 1 : -1);
         group = s.group;
         labelH = s.level - ground + 14;
+      } else if (a.model === 'court') {
+        let [cx, cy] = loc.at, ang = ((a.angle ?? 0) * Math.PI) / 180, [L, Wd] = a.size ?? [40, 20];
+        if (loc.poly) [cx, cy, ang, L, Wd] = obb(loc.poly);
+        const c = court(cx, cy, ang, L, Wd, this.H, !!a.hoops);
+        group = c.group;
+        labelH = c.level - ground + 9;
       } else if (a.model === 'turbe' && loc.poly) {
         group = new THREE.Group();
         const mesh = new THREE.Mesh(turbe(loc.poly, ground), solidMat);

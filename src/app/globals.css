@@ -70,6 +70,8 @@ html, body {
 .map-label.attraction.fiskija::before { content: '💧 '; }
 .map-label.attraction.gradski-stadion { background: #2f8a46; }
 .map-label.attraction.turbe-izeta-nanica { background: #4a5a52; }
+.map-label.attraction.igraliste-osnovna-skola,
+.map-label.attraction.igraliste-srednja-skola { background: #6b6f73; }
 .map-label.place {
   background: transparent; border: 0; box-shadow: none; font-size: 15px; color: #fff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);

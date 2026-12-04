@@ -75,7 +75,12 @@ export interface Attraction {
   description: string;
   /** e.g. "bs:Article title" — set when a Wikipedia article exists */
   wiki: string | null;
-  model: 'fountain' | 'turbe' | 'stadium';
+  model: 'fountain' | 'turbe' | 'stadium' | 'court';
+  /** court: direction of the long side in degrees (0 = east, 90 = north) and size in metres; ignored with osmWay */
+  angle?: number;
+  size?: [number, number];
+  /** court: basketball hoops at both ends */
+  hoops?: boolean;
   links?: { label: string; url: string }[];
 }
 

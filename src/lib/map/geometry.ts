@@ -314,3 +314,93 @@ export function stadium(pts: XY[], hf: HeightFn, standSide: 1 | -1) {
   group.rotation.y = ang;
   return { group, level, centre: [cx, cy] as XY, length: L, width: Wd, angle: ang };
 }
+
+/**
+ * Concrete school court: levelled slab with handball/futsal markings, two small goals,
+ * optional basketball hoops (with yellow basketball lines) at both ends.
+ * `cx, cy` centre, `ang` direction of the long side (radians, map coords), size L x Wd.
+ */
+export function court(cx: number, cy: number, ang: number, L: number, Wd: number, hf: HeightFn, hoops: boolean) {
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  const corner = (u: number, v: number): XY => [cx + u * ca - v * sa, cy + u * sa + v * ca];
+  const hs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => hf(...corner((u * L) / 2, (v * Wd) / 2)));
+  const level = Math.max(...hs) + 0.12, low = Math.min(...hs) - 1;
+
+  const cv = document.createElement('canvas');
+  const PX = 10;
+  cv.width = Math.round(L * PX); cv.height = Math.round(Wd * PX);
+  const c = cv.getContext('2d')!;
+  c.fillStyle = '#b9b6ae'; c.fillRect(0, 0, cv.width, cv.height);
+  let seed = 3;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 2500; i++) {   // weathered concrete
+    c.fillStyle = rnd() < 0.5 ? 'rgba(90,88,84,0.07)' : 'rgba(255,255,255,0.06)';
+    c.fillRect(rnd() * cv.width, rnd() * cv.height, 2 + rnd() * 14, 2 + rnd() * 14);
+  }
+  c.strokeStyle = 'rgba(90,88,84,0.35)'; c.lineWidth = 1;   // slab joints
+  for (let x = 5; x < L; x += 5) { c.beginPath(); c.moveTo(x * PX, 0); c.lineTo(x * PX, cv.height); c.stroke(); }
+  for (let y = 5; y < Wd; y += 5) { c.beginPath(); c.moveTo(0, y * PX); c.lineTo(cv.width, y * PX); c.stroke(); }
+
+  const m = 1 * PX, fw = cv.width - 2 * m, fh = cv.height - 2 * m, midY = cv.height / 2;
+  c.strokeStyle = '#f4f4ee'; c.lineWidth = 0.08 * PX * 1.6;
+  c.strokeRect(m, m, fw, fh);
+  c.beginPath(); c.moveTo(cv.width / 2, m); c.lineTo(cv.width / 2, m + fh); c.stroke();
+  c.beginPath(); c.arc(cv.width / 2, midY, 1.5 * PX, 0, Math.PI * 2); c.stroke();
+  for (const side of [0, 1]) {   // handball goal area: 6 m quarter circles joined by a 3 m line
+    const x0 = side ? m + fw : m, dir = side ? -1 : 1;
+    for (const [r, dash] of [[6, []], [9, [0.6 * PX, 0.6 * PX]]] as [number, number[]][]) {
+      c.setLineDash(dash);
+      c.beginPath();
+      // from the top of the upper quarter circle, round to the court side, down the 3 m line, round the lower one
+      c.arc(x0, midY - 1.5 * PX, r * PX, -Math.PI / 2, side ? -Math.PI : 0, !!side);
+      c.lineTo(x0 + dir * r * PX, midY + 1.5 * PX);
+      c.arc(x0, midY + 1.5 * PX, r * PX, side ? Math.PI : 0, Math.PI / 2, !!side);
+      c.stroke();
+    }
+    c.setLineDash([]);
+  }
+  if (hoops) {   // basketball key and three-point arc in yellow
+    c.strokeStyle = '#e8c53a';
+    for (const side of [0, 1]) {
+      const x0 = side ? m + fw : m, dir = side ? -1 : 1, rim = x0 + dir * 1.6 * PX;
+      c.strokeRect(Math.min(x0, x0 + dir * 5.8 * PX), midY - 2.45 * PX, 5.8 * PX, 4.9 * PX);
+      c.beginPath(); c.arc(x0 + dir * 5.8 * PX, midY, 1.8 * PX, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.arc(rim, midY, Math.min(6.75, fh / PX / 2 - 0.3) * PX, side ? Math.PI / 2 : -Math.PI / 2, side ? Math.PI * 1.5 : Math.PI / 2, false); c.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const surface = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex }));
+  surface.receiveShadow = true;
+
+  // pitch-local space: x along the length, z across, y up from `level`
+  const WHITE = 0xf2f2ee, STEEL = 0x6f757b, NET = 0xd9d9d4, BOARD = 0xf7f7f3, ORANGE = 0xe0662a;
+  const parts: THREE.BufferGeometry[] = [
+    paint(strip(new THREE.BoxGeometry(L + 0.6, level - low, Wd + 0.6).translate(0, -(level - low) / 2 - 0.02, 0)), 0x9d9a93),
+  ];
+  for (const s of [-1, 1]) {
+    const gx = s * (L / 2 - 1);   // small 3 x 2 m goals on the end lines
+    parts.push(
+      box(0.08, 2, 0.08, gx, 1, -1.5, WHITE), box(0.08, 2, 0.08, gx, 1, 1.5, WHITE), box(0.08, 0.08, 3.08, gx, 2, 0, WHITE),
+      box(1, 0.04, 3, gx + s * 0.5, 1.9, 0, NET), box(0.04, 1.9, 3, gx + s * 1, 0.95, 0, NET),
+    );
+    if (hoops) {   // pole behind the end line, board and rim over the court
+      const px = s * (L / 2 + 0.3);
+      parts.push(
+        box(0.14, 3.6, 0.14, px, 1.8, 0, STEEL),
+        box(1.3, 0.1, 0.1, px - s * 0.65, 3.55, 0, STEEL),
+        box(0.06, 1.05, 1.8, s * (L / 2 - 1.0), 3.45, 0, BOARD),
+        paint(strip(new THREE.TorusGeometry(0.23, 0.025, 6, 16).rotateX(Math.PI / 2).translate(s * (L / 2 - 1.3), 3.05, 0)), ORANGE),
+      );
+    }
+  }
+  const equip = new THREE.Mesh(merge(parts), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  equip.castShadow = equip.receiveShadow = true;
+
+  const group = new THREE.Group();
+  group.add(surface, equip);
+  group.position.set(cx, level, -cy);
+  group.rotation.y = ang;
+  return { group, level };
+}

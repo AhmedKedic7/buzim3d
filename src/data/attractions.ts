@@ -40,4 +40,27 @@ export const ATTRACTIONS: Attraction[] = [
     wiki: 'bs:NK Vitez Bužim',
     model: 'stadium',
   },
+  {
+    id: 'igraliste-osnovna-skola',
+    name: 'Igralište Osnovne škole',
+    kind: 'Školsko igralište · beton, golovi',
+    osmWay: 304073177,
+    description: 'Betonsko igralište sa golovima kod Osnovne škole Bužim.',
+    wiki: null,
+    model: 'court',
+  },
+  {
+    id: 'igraliste-srednja-skola',
+    name: 'Igralište Srednje škole',
+    kind: 'Školsko igralište · golovi i koševi',
+    // not in OpenStreetMap: placed in the free part of the school grounds (approximate)
+    lat: 45.072318,
+    lon: 16.018633,
+    angle: 22.3,
+    size: [40, 22],
+    hoops: true,
+    description: 'Betonsko igralište sa golovima i košarkaškim koševima kod Mješovite srednje škole Bužim.',
+    wiki: null,
+    model: 'court',
+  },
 ];
